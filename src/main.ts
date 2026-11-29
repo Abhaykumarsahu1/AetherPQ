@@ -2,7 +2,11 @@ import { migrate } from "./migrate";
 // Ensure your WASM package is built and in the correct location (src/pkg)
 import init, { assess_wallet } from './pkg/scanner_core.js';
 
-const RPC_URL = "https://rpc.ankr.com/eth/562e775c874589cee2fbc157c175451b99189940efdf118aaaf9b42d55b99d3e"; 
+const MAINNET_RPC = "https://rpc.ankr.com/eth/562e775c874589cee2fbc157c175451b99189940efdf118aaaf9b42d55b99d3e";
+const SEPOLIA_RPC = (import.meta as any).env.VITE_SEPOLIA_RPC as string;
+const SEPOLIA_MODE = new URLSearchParams(location.search).get("net") === "sepolia";
+const RPC_URL = SEPOLIA_MODE ? SEPOLIA_RPC : MAINNET_RPC;
+// const RPC_URL = "https://rpc.ankr.com/eth/562e775c874589cee2fbc157c175451b99189940efdf118aaaf9b42d55b99d3e"; 
 
 // ---------------------------------------------------------------------------
 // RPC helpers
@@ -291,7 +295,8 @@ async function scanWallet(): Promise<void> {
         });
 
         // Show remediation panel on left side if exposed
-        if (status === "Exposed") document.getElementById('remediationPanel')?.classList.remove('hidden');
+        // if (status === "Exposed") document.getElementById('remediationPanel')?.classList.remove('hidden');
+        document.getElementById('remediationPanel')?.classList.remove('hidden');
 
     } catch (err) {
         alert("Network error fetching blockchain data.");
