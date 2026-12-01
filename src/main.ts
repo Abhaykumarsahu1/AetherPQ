@@ -1,12 +1,13 @@
-import { migrate } from "./migrate";
+import { showRemediation } from "./ui/panel";
+import { initDashboard } from "./ui/dashboard";
+import { initWizard } from "./ui/wizard";
 // Ensure your WASM package is built and in the correct location (src/pkg)
 import init, { assess_wallet } from './pkg/scanner_core.js';
 
-const MAINNET_RPC = "https://rpc.ankr.com/eth/562e775c874589cee2fbc157c175451b99189940efdf118aaaf9b42d55b99d3e";
+const MAINNET_RPC = (import.meta as any).env.VITE_MAINNET_RPC as string;
 const SEPOLIA_RPC = (import.meta as any).env.VITE_SEPOLIA_RPC as string;
 const SEPOLIA_MODE = new URLSearchParams(location.search).get("net") === "sepolia";
 const RPC_URL = SEPOLIA_MODE ? SEPOLIA_RPC : MAINNET_RPC;
-// const RPC_URL = "https://rpc.ankr.com/eth/562e775c874589cee2fbc157c175451b99189940efdf118aaaf9b42d55b99d3e"; 
 
 // ---------------------------------------------------------------------------
 // RPC helpers
@@ -296,7 +297,7 @@ async function scanWallet(): Promise<void> {
 
         // Show remediation panel on left side if exposed
         // if (status === "Exposed") document.getElementById('remediationPanel')?.classList.remove('hidden');
-        document.getElementById('remediationPanel')?.classList.remove('hidden');
+        showRemediation(status, riskPercent);
 
     } catch (err) {
         alert("Network error fetching blockchain data.");
@@ -312,13 +313,5 @@ async function scanWallet(): Promise<void> {
 // Bind event listener
 document.querySelector('#scanBtn')?.addEventListener('click', scanWallet);
 
-document.getElementById("migrateBtn")?.addEventListener("click", async () => {
-  const out = document.getElementById("migrateStatus")!;
-  const scanned = (document.getElementById("wallet") as HTMLInputElement).value.trim();
-  try {
-    const r = await migrate(scanned, (s) => (out.textContent = s));
-    out.textContent = `Deployed! Wallet ${r.wallet} | tx ${r.tx} | gas ${r.gasUsed}`;
-  } catch (e: any) {
-    out.textContent = "Failed: " + (e?.shortMessage ?? e?.message ?? String(e));
-  }
-});
+initWizard(() => (document.getElementById("wallet") as HTMLInputElement).value.trim());
+initDashboard();
