@@ -1,130 +1,130 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AetherPQ - Quantum Exposure Scanner</title>
-    <!-- Tailwind JIT Script - For Development and Demonstration -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        .glow { box-shadow: 0 0 15px rgba(6, 182, 212, 0.5); }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AetherPQ</title>
+<meta name="description" content="Check whether your Ethereum account is exposed to quantum attacks, then move to a quantum-safe wallet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
-<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center justify-center p-6 font-sans overflow-x-hidden">
-    
-    <!-- Main Flex Container (Handles the centered-to-sliding transition via max-width changes) -->
-    <div id="mainContainer" class="flex flex-col md:flex-row gap-8 w-full max-w-lg mx-auto transition-all duration-700 ease-in-out">
-        
-        <!-- LEFT COLUMN (AetherPQ Input + Warning) -->
-        <div class="w-full flex-1 flex flex-col gap-6">
-            <div class="bg-gray-800 p-8 rounded-2xl border border-gray-700 shadow-2xl relative z-10 w-full">
-                <div class="text-center mb-8">
-                    <h1 class="text-4xl font-extrabold text-cyan-400 mb-2">AetherPQ</h1>
-                    <p class="text-gray-400">Quantum-Exposure Detection Scanner</p>
-                </div>
+<body>
+<header class="aq-bar"><div class="aq-bar-in">
+  <a class="aq-logo" href="/"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#5B3DF5"/><path d="M14 5l7 4v8l-7 4-7-4V9z" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M14 5v16M7 9l14 8M21 9L7 17" stroke="#7CF0D0" stroke-width="1" opacity=".9"/></svg>AetherPQ</a>
+  <nav class="aq-nav" aria-label="Main"><button class="aq-tab" data-go="scan" aria-current="page">Scan</button><button class="aq-tab" data-go="wallet">Wallet</button></nav>
+  <div class="aq-spacer"></div>
+  <span class="aq-pill net"><i class="aq-dot"></i><span id="netTxt">Ethereum mainnet</span></span>
+  <span id="acctPill" class="aq-pill acct aq-mono aq-hidden"></span>
+</div></header>
 
-                <div class="mb-6">
-                    <label class="block text-sm font-medium text-gray-400 mb-2" for="wallet">Ethereum Public Address</label>
-                    <input type="text" id="wallet" placeholder="0x..." 
-                        class="w-full p-4 rounded-lg bg-gray-900 border border-gray-600 text-white focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition-colors">
-                </div>
-
-                <button id="scanBtn" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-4 rounded-lg transition-all active:scale-95">
-                    Calculate Risk Score
-                </button>
-            </div>
-
-            <!-- Smart Wallet Migration Suggestion (MOVED TO LEFT SIDE) -->
-            <div id="remediationPanel" class="hidden glow bg-gradient-to-r from-cyan-900 to-blue-900 border border-cyan-500 p-6 rounded-2xl text-center shadow-xl">
-                <h3 class="text-lg font-bold text-cyan-300 mb-2">⚠️ HNFL Vulnerability Detected</h3>
-                <p class="text-sm text-gray-300 mb-4">
-                    Your ECDSA public key is permanently exposed on-chain. Upgrade to cryptographic agility.
-                </p>
-                <button id="migrateBtn" class="bg-cyan-500 hover:bg-cyan-400 text-gray-900 font-bold py-2 px-6 rounded transition-colors w-full">
-                    Migrate to AetherPQ Smart Wallet
-                </button>
-                <p id="migrateStatus" class="text-xs text-gray-300 mt-3 break-all"></p>
-            </div>
-        </div>
-
-        <!-- RIGHT COLUMN (Calculation Results - initially hidden, slides in) -->
-        <div id="results" class="hidden w-full flex-1 opacity-0 transition-opacity duration-700">
-            <div class="p-6 rounded-2xl border bg-gray-900 border-gray-700 h-full shadow-2xl flex flex-col justify-between" id="statusCard">
-                <div>
-                    <div class="flex justify-between items-center mb-4">
-                        <span class="text-gray-400 font-medium">Total Quantum Risk</span>
-                        <span id="riskScore" class="text-3xl font-bold text-gray-500">Calculating...</span>
-                    </div>
-                    
-                    <div class="w-full bg-gray-800 rounded-full h-2.5 mb-6 overflow-hidden">
-                        <div id="riskBar" class="h-full bg-cyan-500 w-full animate-pulse transition-all duration-1000"></div>
-                    </div>
-
-                    <!-- Risk Factor Breakdown Section -->
-                    <div class="border-t border-gray-700 pt-4 mb-4">
-                        <h4 class="text-sm font-semibold text-gray-400 mb-3 uppercase tracking-wider">Risk Factor Breakdown</h4>
-                        <div class="space-y-3 text-sm">
-                            <div class="flex justify-between items-center bg-gray-800 p-3 rounded-lg border border-gray-700">
-                                <span class="text-gray-300">💰 Balance <span class="text-gray-500 text-xs">(Max 50%)</span></span>
-                                <div class="text-right">
-                                    <span id="valBalance" class="block font-medium text-gray-400">Querying...</span>
-                                    <span id="impBalance" class="text-xs text-gray-500 font-semibold">-</span>
-                                </div>
-                            </div>
-                            <div class="flex justify-between items-center bg-gray-800 p-3 rounded-lg border border-gray-700">
-                                <span class="text-gray-300">⏳ Exposure Age <span class="text-gray-500 text-xs">(Max 30%)</span></span>
-                                <div class="text-right">
-                                    <span id="valAge" class="block font-medium text-gray-400">Pending...</span>
-                                    <span id="impAge" class="text-xs text-gray-500 font-semibold">-</span>
-                                </div>
-                            </div>
-                            <div class="flex justify-between items-center bg-gray-800 p-3 rounded-lg border border-gray-700">
-                                <span class="text-gray-300">🔄 90-Day Activity <span class="text-gray-500 text-xs">(Max 20%)</span></span>
-                                <div class="text-right">
-                                    <span id="valActivity" class="block font-medium text-gray-400">Pending...</span>
-                                    <span id="impActivity" class="text-xs text-gray-500 font-semibold">-</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- =================================================================== -->
-                    <!-- NEW WASM RECOMMENDATION SECTION STARTS HERE -->
-                    <!-- This section displays the verified recommendation text from the Rust engine. -->
-                    <!-- =================================================================== -->
-                    <div class="border-t border-gray-700 pt-4 mb-4">
-                        <h4 class="text-sm font-semibold text-cyan-400 mb-3 uppercase tracking-wider flex items-center gap-2">
-                            <span class="text-xl">🛠️</span> System Recommendation
-                        </h4>
-                        <div class="bg-gray-800 p-4 rounded-lg border border-cyan-700/50 shadow-inner">
-                            <p id="systemRecommendationText" class="text-gray-300 text-sm leading-relaxed italic animate-pulse">
-                                Verifying findings with Rust engine...
-                            </p>
-                        </div>
-                    </div>
-                    <!-- =================================================================== -->
-                    <!-- NEW WASM RECOMMENDATION SECTION ENDS HERE -->
-                    <!-- =================================================================== -->
-
-                </div> <!-- End of the inner wrapper enveloping score, bar, and factors -->
-
-                <!-- Status and Nonce Grid (Bottom row) -->
-                <div class="grid grid-cols-2 gap-4 text-sm mt-6">
-                    <div class="bg-gray-800 p-4 rounded-lg text-center border border-gray-700">
-                        <span class="text-gray-500 block mb-1">Status</span>
-                        <span id="exposureStatus" class="font-semibold text-xl text-gray-400">Scanning</span>
-                    </div>
-                    <div class="bg-gray-800 p-4 rounded-lg text-center border border-gray-700">
-                        <span class="text-gray-500 block mb-1">Nonce</span>
-                        <span id="nonceValue" class="font-semibold text-xl text-white">-</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
+<main>
+<!-- SCAN -->
+<section id="v-scan" class="aq-page" data-view="scan">
+ <div class="aq-grid">
+  <div>
+   <h1>Is your Ethereum account safe from quantum computers?</h1>
+   <p class="aq-lead">Paste any address. We check whether its public key is already on-chain, for how long, and what is at stake.</p>
+   <form id="scanForm" class="aq-field" autocomplete="off">
+    <input id="addr" aria-label="Ethereum address" placeholder="0x…" spellcheck="false">
+    <button id="scanBtn" class="aq-btn primary" type="submit">Check address</button>
+   </form>
+   <p id="scanErr" class="aq-err aq-hidden" role="alert"></p>
+   <div id="chips" class="aq-chips"><span class="aq-small">Try</span>
+    <button type="button" class="aq-chip" data-fill="0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045">a busy account</button>
+    <button type="button" class="aq-chip" data-fill="0x000000000000000000000000000000000000dEaD">an unused account</button></div>
+  </div>
+  <div>
+   <div id="howCard" class="aq-surface">
+    <h2>What we check</h2>
+    <ul class="aq-facts">
+     <li>Your public key is revealed the first time you send a transaction. After that it stays on-chain forever.</li>
+     <li>A quantum computer could one day work out the private key from it. Accounts that never sent anything are not exposed.</li>
+     <li>The score combines balance (50%), time exposed (30%) and recent activity (20%).</li>
+     <li>The score is calculated in your browser. Only public blockchain data is read.</li>
+    </ul>
+   </div>
+   <div id="resCard" class="aq-surface aq-hidden">
+    <div class="aq-res-head"><div><h2>Exposure result</h2><div id="resSub" class="aq-small aq-mono"></div></div><span id="resBadge" class="aq-badge"></span></div>
+    <svg class="aq-gauge" viewBox="0 0 240 150" role="img" aria-label="Quantum risk score">
+     <path d="M30 120 A90 90 0 0 1 210 120" fill="none" stroke="#E7EAF2" stroke-width="16" stroke-linecap="round"/>
+     <path id="gArc" d="M30 120 A90 90 0 0 1 210 120" fill="none" stroke="#0F9D82" stroke-width="16" stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="282.7"/>
+     <text id="gNum" x="120" y="108" text-anchor="middle" class="num" fill="#131A33">0%</text>
+     <text id="gCap" x="120" y="134" text-anchor="middle" class="cap">Checking…</text>
+     <text x="22" y="142" class="cap" font-size="11">0</text><text x="206" y="142" class="cap" font-size="11">100</text>
+    </svg>
+    <p id="progress" class="aq-small" style="text-align:center;min-height:1.4em;margin:0"></p>
+    <div class="aq-factors">
+     <div class="aq-factor"><b>Balance</b><span id="fBalVal" class="val">…</span><div class="aq-bar-track"><div id="fBalBar" class="aq-bar-fill" style="width:0%"></div></div></div>
+     <div class="aq-factor"><b>Time exposed</b><span id="fAgeVal" class="val">…</span><div class="aq-bar-track"><div id="fAgeBar" class="aq-bar-fill" style="width:0%"></div></div></div>
+     <div class="aq-factor"><b>Recent activity</b><span id="fActVal" class="val">…</span><div class="aq-bar-track"><div id="fActBar" class="aq-bar-fill" style="width:0%"></div></div></div>
     </div>
-    
-    <!-- Link to your TypeScript module handling the main logic -->
-    <script type="module" src="/src/main.ts"></script>
+    <p id="resNote" class="aq-note"></p>
+    <div class="aq-actions"><button id="protectBtn" class="aq-btn primary" disabled>Protect this account</button></div>
+    <details class="aq-how"><summary>How the score works</summary>
+     <p>Each factor is scaled to 0–10, then weighted: balance 50%, time exposed 30%, recent activity 20%. The scoring runs in Rust compiled to WebAssembly. An account that has never sent a transaction scores 0.</p></details>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- PROTECT -->
+<section id="v-protect" class="aq-page aq-hidden" data-view="protect">
+ <div class="aq-grid">
+  <div>
+   <h1>Set up your quantum-safe wallet</h1>
+   <p class="aq-lead">Four steps, about two minutes. Your wallet asks you to confirm twice. Your current funds are not touched.</p>
+   <p id="pNote" class="aq-note aq-hidden"></p>
+   <div class="aq-note">From now on, every action from the new wallet needs two signatures: one classical and one post-quantum.</div>
+   <div class="aq-actions"><button id="pGo" class="aq-btn primary">Start setup</button><button class="aq-btn ghost" data-go="scan">Back</button></div>
+  </div>
+  <div class="aq-surface"><ol id="pSteps" class="aq-steps"></ol><p id="pMsg" class="aq-err aq-hidden" role="alert"></p></div>
+ </div>
+</section>
+
+<!-- WALLET -->
+<section id="v-wallet" class="aq-page aq-hidden" data-view="wallet">
+ <div id="wEmpty" class="aq-empty aq-hidden">
+  <h1>No wallet yet</h1>
+  <p class="aq-lead">Scan an address to see how exposed it is, then set up a quantum-safe wallet in a couple of minutes.</p>
+  <div class="aq-actions"><button class="aq-btn primary" data-go="scan">Scan an address</button><button id="wTrack0" class="aq-btn ghost">Add an existing wallet</button></div>
+ </div>
+ <div id="wMain" class="aq-hidden">
+  <div id="wBanner" class="aq-safe-banner aq-hidden" role="status"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B6F5B" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><div><b id="wBannerH"></b> <span id="wBannerT"></span></div></div>
+  <div class="aq-wallet">
+   <div>
+    <div id="cardWrap" class="aq-card-wrap"><div class="aq-card" id="card" tabindex="0" role="button" aria-label="Wallet card. Press to flip.">
+     <div class="aq-face aq-front">
+      <div class="aq-card-top"><div class="aq-wordmark"><svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3l8 4.5v9L14 21l-8-4.5v-9z" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M14 3v18M6 7.5l16 9M22 7.5l-16 9" stroke="#7CF0D0" stroke-width="1.1"/></svg>AetherPQ</div>
+       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".9" aria-hidden="true"><path d="M8 8a6 6 0 010 8M12 5.5a10 10 0 010 13M16 3a14 14 0 010 18"/></svg></div>
+      <div class="aq-chipsrow"><div><div class="aq-ic e"></div><div class="aq-ic-lab">ECDSA</div></div><div><div class="aq-ic m"></div><div class="aq-ic-lab">ML-DSA</div></div></div>
+      <div id="cNum" class="aq-number"></div>
+      <div class="aq-card-bot"><div><small>Owner</small><b id="cOwner"></b></div><div><small>Rotate by</small><b id="cRot"></b></div>
+       <svg width="46" height="28" viewBox="0 0 46 28" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><circle cx="16" cy="14" r="11"/><circle cx="30" cy="14" r="11" stroke="#7CF0D0"/></svg></div>
+     </div>
+     <div class="aq-face aq-back"><div class="aq-stripe"></div><div class="aq-back-body">
+       <div><div class="k">Post-quantum key</div><div id="cBlob" class="v"></div></div>
+       <div><div class="k">Protected actions</div><div id="cNonce" class="v"></div></div>
+       <div><div class="k">Signatures required</div><div class="v">ECDSA + ML-DSA-44</div></div>
+       <div class="k">Sepolia test network. Not for real funds.</div></div></div>
+    </div></div>
+    <p class="aq-hint">Click the card to see the key details.</p>
+    <ul class="aq-checks"><li><i class="aq-dot"></i>Two signatures required for every action</li><li><i class="aq-dot"></i>Key re-checked on every action</li><li><i id="hDot" class="aq-dot off"></i><span id="hTxt">Checking the signing helper…</span></li></ul>
+    <div class="aq-wtools"><select id="wSel" class="aq-select aq-hidden" aria-label="Choose wallet"></select><button id="wTrack" class="aq-link">Add an existing wallet</button></div>
+   </div>
+   <div>
+    <div class="aq-small">Balance</div>
+    <div class="aq-balance"><b id="wBal">…</b><span>ETH</span></div>
+    <div class="aq-row"><button id="bSend" class="aq-btn primary">Send</button><button id="bDep" class="aq-btn ghost">Deposit</button><button id="bRot" class="aq-btn ghost">Rotate key</button></div>
+    <p id="wErr" class="aq-err aq-hidden"></p>
+    <div class="aq-surface"><h3>Key health</h3><div class="aq-ring" style="margin-top:14px"><div id="kRing"></div><div><b id="kTitle"></b><p id="kText" class="aq-muted" style="margin:4px 0 0;font-size:14px"></p></div></div></div>
+    <div class="aq-surface" style="margin-top:20px"><h3>Activity</h3><ul id="wAct" class="aq-act" style="margin-top:8px"></ul></div>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+
+<script type="module" src="/src/main.ts"></script>
 </body>
 </html>

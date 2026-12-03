@@ -1,6 +1,7 @@
-import { showRemediation } from "./ui/panel";
-import { initDashboard } from "./ui/dashboard";
-import { initWizard } from "./ui/wizard";
+import "./ui/theme.css";
+import { $, short, net, show, initNav, setLastScan } from "./ui/app";
+import { initProtect, startProtect } from "./ui/protect";
+import { initWallet } from "./ui/wallet";
 // Ensure your WASM package is built and in the correct location (src/pkg)
 import init, { assess_wallet } from './pkg/scanner_core.js';
 
@@ -134,184 +135,133 @@ async function fetchHistoricalData(address: string, onProgress: (msg: string) =>
 }
 
 // ---------------------------------------------------------------------------
-// UI wiring - Progressive Reveal, Layout Transition, Wasm Integration
+// Scan page: progressive result, Rust/WASM scoring
 // ---------------------------------------------------------------------------
+let scannedAddr = "";
+
+function setGauge(pct: number, cap: string, tone: "safe" | "watch" | "alert") {
+    const arc = $("gArc");
+    arc.setAttribute("stroke-dashoffset", String(282.7 * (1 - Math.min(100, Math.max(0, pct)) / 100)));
+    arc.setAttribute("stroke", tone === "safe" ? "#0F9D82" : tone === "watch" ? "#C98A00" : "#D9435B");
+    $("gNum").textContent = Math.round(pct) + "%";
+    $("gCap").textContent = cap;
+}
+
+function setFactor(id: "Bal" | "Age" | "Act", value: string, widthPct: number) {
+    $("f" + id + "Val").textContent = value;
+    $("f" + id + "Bar").style.width = Math.min(100, Math.max(0, widthPct)) + "%";
+}
+
 async function scanWallet(): Promise<void> {
-    const addressInput = document.getElementById('wallet') as HTMLInputElement;
-    const btn = document.getElementById('scanBtn') as HTMLButtonElement;
-    const results = document.getElementById('results') as HTMLDivElement;
-    const mainContainer = document.getElementById('mainContainer') as HTMLDivElement;
-    
-    // NEW WASM ELEMENT (Ensure this ID is added to your index.html if you want to show recommendations)
-    const recText = document.getElementById('systemRecommendationText') as HTMLParagraphElement;
+    const input = $<HTMLInputElement>("addr");
+    const btn = $<HTMLButtonElement>("scanBtn");
+    const err = $("scanErr");
+    const address = input.value.trim();
+    err.classList.add("aq-hidden");
 
-    const address = addressInput.value.trim();
-
+    const fail = (m: string) => { err.textContent = m; err.classList.remove("aq-hidden"); };
     if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
-        alert("Please enter a valid Ethereum address.");
+        fail("That does not look like an Ethereum address. It should start with 0x followed by 40 characters.");
+        return;
+    }
+    if (!RPC_URL) {
+        fail("No RPC URL is configured. Check VITE_MAINNET_RPC and VITE_SEPOLIA_RPC in .env.local, then restart npm start.");
         return;
     }
 
-    // --- UI State - Start Scanning ---
-    const originalBtnText = btn.innerText;
     btn.disabled = true;
-    btn.classList.add("opacity-50");
-
-    // ===================================================================
-    // 1. LAYOUT TRANSITION: Slide from Center to Side-by-Side
-    // ===================================================================
-    if (mainContainer) {
-        mainContainer.classList.remove('max-w-lg'); // Starts centered/small
-        mainContainer.classList.add('max-w-6xl');    // Expands to allow side-by-side
-    }
-
-    // Reveal the results panel (fades in via transition-opacity duration-700)
-    results.classList.remove('hidden');
-    setTimeout(() => results.classList.remove('opacity-0'), 50);
-
-    // Reset UI elements to pulsing loading state
-    (document.getElementById('riskScore') as HTMLSpanElement).innerText = "Calculating...";
-    (document.getElementById('riskScore') as HTMLSpanElement).className = "text-3xl font-bold text-gray-500 animate-pulse";
-    (document.getElementById('valBalance') as HTMLSpanElement).innerText = "Querying...";
-    (document.getElementById('valBalance') as HTMLSpanElement).className = "block font-medium text-cyan-400 animate-pulse";
-    (document.getElementById('valAge') as HTMLSpanElement).innerText = "Pending...";
-    (document.getElementById('valActivity') as HTMLSpanElement).innerText = "Pending...";
-    (document.getElementById('riskBar') as HTMLDivElement).className = "h-full bg-cyan-500 w-full animate-pulse transition-all duration-1000";
-    
-    // Reset output text and hide panels
-    (document.getElementById('impBalance') as HTMLSpanElement).innerText = "-";
-    (document.getElementById('impAge') as HTMLSpanElement).innerText = "-";
-    (document.getElementById('impActivity') as HTMLSpanElement).innerText = "-";
-    document.getElementById('remediationPanel')?.classList.add('hidden');
-    
-    if (recText) {
-        recText.innerText = "Verifying findings with Rust engine...";
-        recText.className = "text-gray-300 text-sm leading-relaxed italic animate-pulse";
-    }
+    btn.textContent = "Checking…";
+    $("howCard").classList.add("aq-hidden");
+    $("resCard").classList.remove("aq-hidden");
+    $<HTMLButtonElement>("protectBtn").disabled = true;
+    $("resSub").textContent = short(address);
+    $("resBadge").className = "aq-badge";
+    $("resBadge").textContent = "Checking…";
+    setGauge(0, "Checking…", "safe");
+    setFactor("Bal", "…", 0);
+    setFactor("Age", "…", 0);
+    setFactor("Act", "…", 0);
+    $("progress").textContent = "Reading the account from the blockchain…";
+    $("resNote").textContent = "This usually takes a few seconds.";
 
     try {
-        btn.innerText = "Phase 1: Fetching State...";
-        
-        // 2. Fetch and Reveal Balance Instantly
         const { nonce, balanceEth } = await fetchFastData(address);
-        
-        // Reveal raw data immediately
-        (document.getElementById('valBalance') as HTMLSpanElement).innerText = `${balanceEth.toFixed(4)} ETH`;
-        (document.getElementById('valBalance') as HTMLSpanElement).className = "block font-medium text-white";
-        (document.getElementById('nonceValue') as HTMLSpanElement).innerText = nonce.toString();
+        $("fBalVal").textContent = `${balanceEth.toFixed(4)} ETH`;
 
-        let hist: {
-  daysSinceFirstExposure: null | number;
-  recentTxCount: null | number;
-  historicalDataAvailable: boolean;
-} = {
-  daysSinceFirstExposure: null,
-  recentTxCount: null,
-  historicalDataAvailable: false, // initial, un-fetched state
-};
-
-        // 3. Fetch Historical Data (The 7-second phase)
-        if (nonce > 0) {
-            (document.getElementById('valAge') as HTMLSpanElement).className = "block font-medium text-cyan-400";
-            
-            // Binary search provides live updates to button and Age field
-            hist = await fetchHistoricalData(address, (msg) => {
-                btn.innerText = msg;
-                (document.getElementById('valAge') as HTMLSpanElement).innerText = msg;
-            });
-        } else {
-            (document.getElementById('valAge') as HTMLSpanElement).innerText = "0 days (Not Exposed)";
-            (document.getElementById('valActivity') as HTMLSpanElement).innerText = "0 txs (Not Exposed)";
-        }
-
-        // ===================================================================
-        // 4. WASM INTEGRATION: Hand off raw data to Rust engine
-        // ===================================================================
-        btn.innerText = "Initializing Rust Engine...";
-        await init(); // 1. Initialize Wasm memory
-
-        btn.innerText = "Running Risk Algorithm...";
-        
-        // 2. Prepare the input object (matches Rust's WalletFacts struct)
-        const wasmInput = {
-            nonce: nonce,
-            balance_eth: balanceEth,
-            // Serde handles Option<u64> from TS null/number
-            days_since_first_exposure: hist.daysSinceFirstExposure, 
-            recent_tx_count: hist.recentTxCount ?? 0, 
+        let hist: { daysSinceFirstExposure: number | null; recentTxCount: number | null; historicalDataAvailable: boolean } = {
+            daysSinceFirstExposure: null,
+            recentTxCount: null,
+            historicalDataAvailable: false,
         };
-
-        // 3. Call the exported Rust function
-        const report = await assess_wallet(wasmInput);
-
-        // ===================================================================
-        // 5. FINAL UI UPDATE: Apply verified Wasm outputs
-        // ===================================================================
-        btn.innerText = "Finalizing Score...";
-
-        // Update Total Score and Status
-        const riskPercent = report.risk_percent;
-        const status = report.status; // "Safe" or "Exposed"
-        
-        const scoreEl = document.getElementById('riskScore') as HTMLSpanElement;
-        scoreEl.innerText = riskPercent.toFixed(1) + "%";
-        scoreEl.className = "text-4xl font-bold text-white transition-colors duration-500";
-
-        const statusEl = document.getElementById('exposureStatus') as HTMLSpanElement;
-        statusEl.innerText = status;
-        statusEl.className = `font-semibold text-lg ${status === 'Safe' ? 'text-green-400' : 'text-red-400'}`;
-
-        // Populate Wasm Recommendation Text
-        if (recText) {
-            recText.innerText = `"${report.recommendation}"`;
-            recText.className = "text-white text-sm leading-relaxed font-medium transition-colors duration-500";
+        if (nonce > 0) {
+            hist = await fetchHistoricalData(address, (msg) => { $("progress").textContent = msg; });
         }
 
-        // Apply dynamic color thresholds to the progress bar
-        const riskBar = document.getElementById('riskBar') as HTMLDivElement;
-        riskBar.style.width = riskPercent + "%";
-        if (riskPercent === 0) riskBar.className = "h-full transition-all duration-1000 bg-green-500";
-        else if (riskPercent < 40) riskBar.className = "h-full transition-all duration-1000 bg-yellow-500";
-        else riskBar.className = "h-full transition-all duration-1000 bg-red-500";
-
-        // Update breakdown percentages sourced directly from Rust calculation
-        (document.getElementById('impBalance') as HTMLSpanElement).innerText = `+${report.pct_balance.toFixed(1)}%`;
-        (document.getElementById('impBalance') as HTMLSpanElement).className = "text-xs text-cyan-400 font-semibold";
-
-        if (status === "Exposed" && hist.historicalDataAvailable) {
-             (document.getElementById('valAge') as HTMLSpanElement).innerText = `${hist.daysSinceFirstExposure} days`;
-             (document.getElementById('impAge') as HTMLSpanElement).innerText = `+${report.pct_age.toFixed(1)}%`;
-             (document.getElementById('valActivity') as HTMLSpanElement).innerText = `${hist.recentTxCount} txs`;
-             (document.getElementById('impActivity') as HTMLSpanElement).innerText = `+${report.pct_activity.toFixed(1)}%`;
-        } else if (status === "Exposed" && !hist.historicalDataAvailable) {
-             (document.getElementById('valAge') as HTMLSpanElement).innerText = "Archive RPC Req.";
-             (document.getElementById('impAge') as HTMLSpanElement).innerText = "+0.0%";
-             (document.getElementById('valActivity') as HTMLSpanElement).innerText = "Archive RPC Req.";
-             (document.getElementById('impActivity') as HTMLSpanElement).innerText = "+0.0%";
-        }
-
-        // Clean up any remaining loading states
-        ['valAge', 'impAge', 'valActivity', 'impActivity'].forEach(id => {
-            document.getElementById(id)?.classList.remove('animate-pulse');
+        $("progress").textContent = "Scoring…";
+        await init();
+        const report = await assess_wallet({
+            nonce,
+            balance_eth: balanceEth,
+            days_since_first_exposure: hist.daysSinceFirstExposure,
+            recent_tx_count: hist.recentTxCount ?? 0,
         });
 
-        // Show remediation panel on left side if exposed
-        // if (status === "Exposed") document.getElementById('remediationPanel')?.classList.remove('hidden');
-        showRemediation(status, riskPercent);
+        const pct: number = report.risk_percent;
+        const exposed = report.status === "Exposed";
+        const tone = pct === 0 ? "safe" : pct < 30 ? "watch" : "alert";
+        const cap = !exposed ? "Not exposed" : pct >= 60 ? "High risk" : pct >= 30 ? "Moderate risk" : "Low risk";
+        setGauge(pct, cap, tone);
+        $("progress").textContent = "";
+        $("resBadge").className = "aq-badge " + (exposed ? "alert" : "safe");
+        $("resBadge").textContent = exposed ? "Public key exposed" : "Not exposed";
+        $("resSub").textContent = `${short(address)} · ${nonce} transaction${nonce === 1 ? "" : "s"} sent`;
 
-    } catch (err) {
-        alert("Network error fetching blockchain data.");
-        console.error(err);
+        setFactor("Bal", `${balanceEth.toFixed(4)} ETH`, (report.pct_balance / 50) * 100);
+        if (!exposed) {
+            setFactor("Age", "Not exposed", 0);
+            setFactor("Act", "Not exposed", 0);
+        } else if (hist.historicalDataAvailable) {
+            const n = hist.recentTxCount ?? 0;
+            setFactor("Age", `${hist.daysSinceFirstExposure} day${hist.daysSinceFirstExposure === 1 ? "" : "s"}`, (report.pct_age / 30) * 100);
+            setFactor("Act", `${n} transaction${n === 1 ? "" : "s"} in 90 days`, (report.pct_activity / 20) * 100);
+        } else {
+            setFactor("Age", "Needs an archive RPC", 0);
+            setFactor("Act", "Needs an archive RPC", 0);
+        }
+
+        $("resNote").textContent = exposed
+            ? `This account has sent transactions, so its public key is permanently on-chain. ${report.recommendation}`
+            : `${report.recommendation} You can keep it that way, or set up a quantum-safe wallet in advance.`;
+
+        const pb = $<HTMLButtonElement>("protectBtn");
+        pb.textContent = exposed ? "Protect this account" : "Set up a quantum-safe wallet anyway";
+        pb.className = "aq-btn " + (exposed ? "primary" : "ghost");
+        pb.disabled = false;
+
+        scannedAddr = address;
+        setLastScan(address, pct);
+    } catch (e) {
+        console.error(e);
+        $("resCard").classList.add("aq-hidden");
+        $("howCard").classList.remove("aq-hidden");
+        fail("Could not read the blockchain right now. Check your RPC settings and try again.");
     } finally {
-        // Restore button state
-        btn.innerText = originalBtnText;
+        btn.textContent = "Check address";
         btn.disabled = false;
-        btn.classList.remove("opacity-50");
     }
 }
 
-// Bind event listener
-document.querySelector('#scanBtn')?.addEventListener('click', scanWallet);
+// ---------------------------------------------------------------------------
+// Start-up
+// ---------------------------------------------------------------------------
+net.scan = SEPOLIA_MODE ? "Sepolia test network" : "Ethereum mainnet";
+initNav();
+initProtect();
+initWallet();
 
-initWizard(() => (document.getElementById("wallet") as HTMLInputElement).value.trim());
-initDashboard();
+$("scanForm").addEventListener("submit", (e) => { e.preventDefault(); void scanWallet(); });
+document.querySelectorAll<HTMLElement>("[data-fill]").forEach((c) =>
+    c.addEventListener("click", () => { $<HTMLInputElement>("addr").value = c.dataset.fill!; void scanWallet(); }));
+if (SEPOLIA_MODE) $("chips").classList.add("aq-hidden");
+$("protectBtn").addEventListener("click", () => startProtect(scannedAddr));
+show("scan");
