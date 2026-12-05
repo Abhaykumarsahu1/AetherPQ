@@ -1,3 +1,4 @@
+import { getEthereum } from "./walletProvider";
 import { BrowserProvider, Contract, ContractFactory } from "ethers";
 import artifact from "./contracts/SmartWallet.json";
 
@@ -6,8 +7,7 @@ const SEPOLIA_HEX = "0xaa36a7";
 const BLOB_SIZE = 20545;
 
 export async function createWallet(blob: string, say: (s: string) => void = console.log) {
-  const eth = (window as any).ethereum;
-  if (!eth) throw new Error("MetaMask not found. Install it and reload.");
+  const eth = await getEthereum();
   await new BrowserProvider(eth).send("eth_requestAccounts", []);
   await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: SEPOLIA_HEX }] });
   const provider = new BrowserProvider(eth);

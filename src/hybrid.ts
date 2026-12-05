@@ -1,3 +1,5 @@
+import { getEthereum } from "./walletProvider";
+import { browserSigner, localHelper } from "./pq/signer";
 import { AbiCoder, BrowserProvider, Contract, getBytes, keccak256 } from "ethers";
 import artifact from "./contracts/SmartWallet.json";
 
@@ -5,6 +7,7 @@ const HELPER = "http://127.0.0.1:8787";
 const SEPOLIA_HEX = "0xaa36a7";
 
 async function helper(path: string, body: object) {
+  if (browserSigner()) return localHelper(path, body);
   const r = await fetch(`${HELPER}${path}`, { method: "POST", body: JSON.stringify(body) });
   const d = await r.json();
   if (!r.ok) throw new Error(d.error ?? "helper error");
@@ -14,8 +17,7 @@ async function helper(path: string, body: object) {
 export const bind = (key_id: string, blob: string) => helper("/bind", { key_id, blob });
 
 export async function connect() {
-  const eth = (window as any).ethereum;
-  if (!eth) throw new Error("MetaMask not found. Install it and reload.");
+  const eth = await getEthereum();
   await new BrowserProvider(eth).send("eth_requestAccounts", []);
   await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: SEPOLIA_HEX }] });
   const provider = new BrowserProvider(eth);
