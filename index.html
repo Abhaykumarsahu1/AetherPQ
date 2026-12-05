@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/ui/theme.css">
 </head>
 <body>
 <header class="aq-bar"><div class="aq-bar-in">
@@ -76,6 +77,7 @@
    <p class="aq-lead">Four steps, about two minutes. Your wallet asks you to confirm twice. Your current funds are not touched.</p>
    <p id="pNote" class="aq-note aq-hidden"></p>
    <div class="aq-note">From now on, every action from the new wallet needs two signatures: one classical and one post-quantum.</div>
+   <details class="aq-how" style="margin-bottom:18px"><summary>Need Sepolia test ETH?</summary><p>Setup needs a little test ETH for gas. It is free and has no real value: <a href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noopener">Google Cloud faucet</a> · <a href="https://www.alchemy.com/faucets/ethereum-sepolia" target="_blank" rel="noopener">Alchemy faucet</a> · <a href="https://sepolia-faucet.pk910.de/" target="_blank" rel="noopener">Proof-of-work faucet</a>. Paste the address of the account you will connect.</p></details>
    <div class="aq-actions"><button id="pGo" class="aq-btn primary">Start setup</button><button class="aq-btn ghost" data-go="scan">Back</button></div>
   </div>
   <div class="aq-surface"><ol id="pSteps" class="aq-steps"></ol><p id="pMsg" class="aq-err aq-hidden" role="alert"></p></div>
@@ -88,8 +90,10 @@
   <h1>No wallet yet</h1>
   <p class="aq-lead">Scan an address to see how exposed it is, then set up a quantum-safe wallet in a couple of minutes.</p>
   <div class="aq-actions"><button class="aq-btn primary" data-go="scan">Scan an address</button><button id="wTrack0" class="aq-btn ghost">Add an existing wallet</button></div>
+  <p class="aq-small" style="margin-top:18px">Used the app on another device? <button id="wRestore0" class="aq-link">Restore your wallet key</button></p>
  </div>
  <div id="wMain" class="aq-hidden">
+  <div id="wBackup" class="aq-warn aq-hidden" role="alert"><div><b>Back up your key.</b> It lives only in this browser. If you lose it, the funds in this wallet are locked.</div><button id="wBackupBtn" class="aq-btn primary">Back up now</button></div>
   <div id="wBanner" class="aq-safe-banner aq-hidden" role="status"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B6F5B" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><div><b id="wBannerH"></b> <span id="wBannerT"></span></div></div>
   <div class="aq-wallet">
    <div>
@@ -98,19 +102,19 @@
       <div class="aq-card-top"><div class="aq-wordmark"><svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 3l8 4.5v9L14 21l-8-4.5v-9z" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M14 3v18M6 7.5l16 9M22 7.5l-16 9" stroke="#7CF0D0" stroke-width="1.1"/></svg>AetherPQ</div>
        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".9" aria-hidden="true"><path d="M8 8a6 6 0 010 8M12 5.5a10 10 0 010 13M16 3a14 14 0 010 18"/></svg></div>
       <div class="aq-chipsrow"><div><div class="aq-ic e"></div><div class="aq-ic-lab">ECDSA</div></div><div><div class="aq-ic m"></div><div class="aq-ic-lab">ML-DSA</div></div></div>
-      <div id="cNum" class="aq-number"></div>
-      <div class="aq-card-bot"><div><small>Owner</small><b id="cOwner"></b></div><div><small>Rotate by</small><b id="cRot"></b></div>
+      <div><small class="aq-lab">Wallet address</small><div id="cNum" class="aq-number"></div></div>
+      <div class="aq-card-bot"><div><small>Owner (ECDSA key)</small><b id="cOwner"></b></div><div><small>Rotate by</small><b id="cRot"></b></div>
        <svg width="46" height="28" viewBox="0 0 46 28" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true"><circle cx="16" cy="14" r="11"/><circle cx="30" cy="14" r="11" stroke="#7CF0D0"/></svg></div>
      </div>
      <div class="aq-face aq-back"><div class="aq-stripe"></div><div class="aq-back-body">
-       <div><div class="k">Post-quantum key</div><div id="cBlob" class="v"></div></div>
+       <div><div class="k">Post-quantum key (ML-DSA), stored at</div><div id="cBlob" class="v"></div></div>
        <div><div class="k">Protected actions</div><div id="cNonce" class="v"></div></div>
        <div><div class="k">Signatures required</div><div class="v">ECDSA + ML-DSA-44</div></div>
        <div class="k">Sepolia test network. Not for real funds.</div></div></div>
     </div></div>
     <p class="aq-hint">Click the card to see the key details.</p>
     <ul class="aq-checks"><li><i class="aq-dot"></i>Two signatures required for every action</li><li><i class="aq-dot"></i>Key re-checked on every action</li><li><i id="hDot" class="aq-dot off"></i><span id="hTxt">Checking the signing helper…</span></li></ul>
-    <div class="aq-wtools"><select id="wSel" class="aq-select aq-hidden" aria-label="Choose wallet"></select><button id="wTrack" class="aq-link">Add an existing wallet</button></div>
+    <div class="aq-wtools"><select id="wSel" class="aq-select aq-hidden" aria-label="Choose wallet"></select><button id="wCopy" class="aq-link">Copy wallet address</button><button id="wBackupLink" class="aq-link">Back up key</button><button id="wRestore" class="aq-link">Restore key</button><button id="wTrack" class="aq-link">Add an existing wallet</button></div>
    </div>
    <div>
     <div class="aq-small">Balance</div>
