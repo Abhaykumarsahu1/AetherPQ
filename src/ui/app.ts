@@ -61,12 +61,12 @@ export function setLog(ol: HTMLElement, s: string) {
 }
 
 /* side drawer used for Send, Deposit, Rotate and Add wallet */
-export function drawer(title: string, sub: string, body: string) {
+export function drawer(title: string, sub: string, body: string, onClose?: () => void) {
   const root = document.createElement("div");
   root.innerHTML = `<div class="aq-scrim" data-close></div><aside class="aq-drawer" role="dialog" aria-modal="true" aria-label="${title}"><button class="aq-close" data-close aria-label="Close">×</button><h2>${title}</h2><p class="aq-muted" style="margin:6px 0 0">${sub}</p>${body}</aside>`;
   document.body.appendChild(root);
   const esc = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-  const close = () => { root.remove(); document.removeEventListener("keydown", esc); };
+  const close = () => { root.remove(); document.removeEventListener("keydown", esc); onClose?.(); };
   document.addEventListener("keydown", esc);
   root.addEventListener("click", (e) => { if ((e.target as HTMLElement).closest("[data-close]")) close(); });
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector(s) as T;
@@ -81,4 +81,21 @@ export function drawer(title: string, sub: string, body: string) {
     if (tx) { const a = q<HTMLAnchorElement>("#okA"); a.href = `${ETHERSCAN}/tx/${tx}`; a.classList.remove("aq-hidden"); }
   };
   return { root, q, close, done };
+}
+
+/* free Sepolia test ETH */
+export const FAUCETS: [string, string][] = [
+  ["Google Cloud faucet", "https://cloud.google.com/application/web3/faucet/ethereum/sepolia"],
+  ["Alchemy faucet", "https://www.alchemy.com/faucets/ethereum-sepolia"],
+  ["Proof-of-work faucet", "https://sepolia-faucet.pk910.de/"],
+];
+export function faucetLinks(): DocumentFragment {
+  const f = document.createDocumentFragment();
+  FAUCETS.forEach(([name, url], i) => {
+    const a = document.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = name;
+    f.appendChild(a);
+    if (i < FAUCETS.length - 1) f.appendChild(document.createTextNode(" · "));
+  });
+  return f;
 }

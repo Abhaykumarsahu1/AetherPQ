@@ -1,9 +1,12 @@
+import { getEthereum } from "../walletProvider";
+import { browserSigner, needsBackup } from "../pq/signer";
+import { openBackup, openRestore } from "./backup";
 import { Contract, JsonRpcProvider, formatEther, getAddress, isAddress, parseEther } from "ethers";
 import artifact from "../contracts/SmartWallet.json";
 import { connect, execute, rotate, bind } from "../hybrid";
 import { newKey, deployBlob, preflight, HELPER } from "../blob";
 import { loadWallets, saveWallet, loadActivity, addActivity, ETHERSCAN, type SavedWallet } from "./store";
-import { $, short, errText, onView, show, drawer, paintSteps, setLog, ago, setAccount, getLastScan, type St } from "./app";
+import { $, short, errText, onView, show, drawer, paintSteps, setLog, ago, setAccount, getLastScan, faucetLinks, type St } from "./app";
 
 const MAX_AGE_DAYS = 90, RISK_PCT = 30, DAY = 86400000;
 const ro = new JsonRpcProvider((import.meta as any).env.VITE_SEPOLIA_RPC as string);
@@ -17,6 +20,7 @@ const mmyy = (t: number) => { const d = new Date(t); return String(d.getMonth() 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 async function helperUp() {
+  if (browserSigner()) return true;
   try { return (await fetch(`${HELPER}/health`)).ok; } catch { return false; }
 }
 async function readState(w: string) {
@@ -47,7 +51,23 @@ export function initWallet() {
     const r = card.getBoundingClientRect();
     card.style.setProperty("--sx", ((e.clientX - r.left) / r.width) * 100 + "%");
   });
+  $("acctPill").title = "Click to switch wallet";
+  $("acctPill").onclick = async () => {
+    try {
+      const eth = await getEthereum(true);
+      const accs: string[] = await eth.request({ method: "eth_requestAccounts" });
+      setAccount(accs[0]);
+    } catch { /* picker closed */ }
+  };
   $("bSend").onclick = openSend;
+  const afterBackup = () => paintBackup();
+  $("wBackupBtn").onclick = () => openBackup(afterBackup);
+  $("wBackupLink").onclick = () => openBackup(afterBackup);
+  $("wRestore").onclick = () => openRestore(() => openWallet());
+  $("wRestore0").onclick = () => openRestore(() => openWallet());
+  $("wCopy").onclick = async () => {
+    try { await navigator.clipboard.writeText(current); $("wCopy").textContent = "Copied"; setTimeout(() => { $("wCopy").textContent = "Copy wallet address"; }, 1500); } catch { /* clipboard blocked */ }
+  };
   $("bDep").onclick = openDeposit;
   $("bRot").onclick = openRotate;
   $("wTrack").onclick = openTrack;
@@ -76,6 +96,8 @@ async function render(opts: Opts) {
 
   paintCard(rec, opts);
   paintBanner(opts);
+  paintBackup();
+  if ((opts.issued || opts.rotated) && browserSigner() && needsBackup()) setTimeout(() => openBackup(() => paintBackup()), 1500);
   paintHealth(rec);
   paintActivity();
   $("wBal").textContent = "…";
@@ -83,7 +105,7 @@ async function render(opts: Opts) {
 
   helperUp().then((ok) => {
     $("hDot").className = "aq-dot" + (ok ? "" : " off");
-    $("hTxt").textContent = ok ? "Signing helper online" : "Signing helper offline. Start the app with npm start.";
+    $("hTxt").textContent = ok ? (browserSigner() ? "Browser signer ready" : "Signing helper online") : "Signing helper offline. Start the app with npm start.";
   });
 
   try {
@@ -118,6 +140,11 @@ function paintCard(rec: SavedWallet, opts: Opts) {
   wrap.classList.remove("issued");
   void wrap.offsetWidth;
   if (opts.issued || opts.rotated) wrap.classList.add("issued");
+}
+
+function paintBackup() {
+  $("wBackup").classList.toggle("aq-hidden", !(browserSigner() && needsBackup()));
+  $("wBackupLink").classList.toggle("aq-hidden", !browserSigner());
 }
 
 function paintBanner(opts: Opts) {
@@ -308,7 +335,7 @@ function openRotate() {
         setAccount(pf.account);
         const own: string = await new Contract(wallet, artifact.abi, ro).ecdsaSigner();
         if (!same(own, pf.account)) throw new Error(`Connect the owner account ${own} in your wallet.`);
-        if (!pf.enough) throw new Error("Not enough Sepolia ETH for the key registration.");
+        if (!pf.enough) { const fe: any = new Error(`Your account has ${Number(pf.balanceEth).toFixed(4)} Sepolia ETH. Registering a key reserves up to ${Number(pf.worstCaseEth).toFixed(4)} ETH for gas (only what is used is charged). Get free test ETH and try again.`); fe.faucet = true; throw fe; }
         if (!(await helperUp())) throw new Error("The signing helper is not running. Start the app with npm start.");
         set(0, "done");
       }
@@ -340,6 +367,7 @@ function openRotate() {
       const i = st.findIndex((s) => s === "active");
       if (i >= 0) set(i, "error");
       msg.textContent = errText(e); msg.classList.add("err");
+      if (e?.faucet) { msg.append(" "); msg.appendChild(faucetLinks()); }
       go.textContent = "Try again"; go.disabled = false;
     }
   };

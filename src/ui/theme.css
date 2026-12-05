@@ -197,3 +197,34 @@ html,body{overflow-x:hidden}.aq-bar-in{min-width:0}@media(max-width:600px){.aq-p
 .aq-check input{margin-top:4px}
 .aq-drawer h2{margin-top:4px}
 @media (max-width:900px){.aq-balance{font-size:40px}}
+
+/* wallet picker */
+.aq-wlist{display:grid;gap:10px;margin-top:22px}
+.aq-wopt{display:flex;align-items:center;gap:12px;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;background:#fff;font-weight:600;font-size:16px;cursor:pointer;text-align:left}
+.aq-wopt:hover{border-color:var(--primary)}
+.aq-wopt img{border-radius:7px}
+#acctPill{cursor:pointer}
+
+/* ---- backup, faucet, card labels ---- */
+.aq-warn{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--watch-soft);color:#7A5600;border-radius:14px;padding:14px 18px;margin-bottom:16px}
+.aq-warn b{color:#5E4300}
+.aq-lab{display:block;font:500 10px var(--sans);opacity:.75;margin-bottom:4px;letter-spacing:.02em}
+.aq-wtools .aq-link{white-space:nowrap}
+.aq-how a,.aq-err a,.aq-msg a{color:var(--primary);font-weight:600}
+
+/* recovery: generated passphrase, 24-word phrase, restore tabs */
+.aq-pass{font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:500;line-height:1.5;padding:16px 18px;border-radius:14px;background:#F1EEFF;color:var(--ink);word-break:break-word;user-select:all;margin:6px 0 4px}
+.aq-words{list-style:none;counter-reset:w;margin:18px 0 6px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.aq-words li{counter-increment:w;font-family:"IBM Plex Mono",monospace;font-size:14px;padding:9px 10px;border-radius:10px;background:#F1EEFF;color:var(--ink)}
+.aq-words li::before{content:counter(w);display:inline-block;min-width:22px;color:var(--ink-3);font-size:11px}
+.aq-tabs2{display:flex;gap:6px;margin:18px 0 6px;padding:4px;border-radius:12px;background:#F1EEFF}
+.aq-tabs2 button{flex:1;border:0;background:none;padding:9px 10px;border-radius:9px;font-weight:600;font-size:14px;color:var(--ink-2);cursor:pointer}
+.aq-tabs2 button.on{background:#fff;color:var(--primary);box-shadow:0 1px 4px rgba(19,26,51,.12)}
+textarea.aq-input{resize:vertical;font-family:"IBM Plex Mono",monospace}
+@media(max-width:480px){.aq-words{grid-template-columns:repeat(2,1fr)}}
+
+/* navbar v2: floating glass pill, always visible */
+header.aq-bar{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(1160px,calc(100% - 32px));margin:0;z-index:50;border-radius:24px;border:1px solid rgba(255,255,255,.7);background:rgba(255,255,255,.5);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:0 12px 34px -16px rgba(69,40,216,.4)}
+header.aq-bar .aq-bar-in{max-width:none;padding:0 18px;height:60px}
+body{padding-top:84px}
+@media (max-width:900px){header.aq-bar{top:8px;width:calc(100% - 20px);border-radius:18px}body{padding-top:76px}}
