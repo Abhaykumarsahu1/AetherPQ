@@ -15,6 +15,7 @@ const STEPS: [string, string][] = [
 
 let scanned = "";
 let running = false;
+let another = false;
 let st: St[] = ["pending", "pending", "pending", "pending"];
 let ctx: { account?: string; key?: { key_id: string; blob_hex: string }; blob?: string } = {};
 
@@ -47,12 +48,15 @@ function askExisting(w: SavedWallet, n: number): Promise<"open" | "new" | "cance
   });
 }
 
-export function startProtect(addr: string) {
+export function startProtect(addr: string, opts: { another?: boolean } = {}) {
   if (running) { show("protect"); return; }
   scanned = addr;
   st = ["pending", "pending", "pending", "pending"];
   ctx = {};
-  $("pNote").classList.add("aq-hidden");
+  another = !!opts.another;
+  const note = $("pNote");
+  if (another) { note.textContent = "This makes a new wallet next to your existing one. It gets its own post-quantum key and its own balance."; note.classList.remove("aq-hidden"); }
+  else note.classList.add("aq-hidden");
   $("pMsg").classList.add("aq-hidden");
   const go = $<HTMLButtonElement>("pGo");
   go.textContent = "Start setup";
@@ -88,7 +92,7 @@ async function run() {
         n.classList.remove("aq-hidden");
       }
       const mine = loadWallets().filter((x) => x.owner.toLowerCase() === pf.account.toLowerCase());
-      if (mine.length) {
+            if (mine.length && !another) {
         const pick = await askExisting(mine[0], mine.length);
         if (pick !== "new") {
           running = false;

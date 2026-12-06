@@ -5,6 +5,7 @@ import { Contract, JsonRpcProvider, formatEther, getAddress, isAddress, parseEth
 import artifact from "../contracts/SmartWallet.json";
 import { connect, execute, rotate, bind } from "../hybrid";
 import { newKey, deployBlob, preflight, HELPER } from "../blob";
+import { syncHistory } from "./history";
 import { loadWallets, saveWallet, loadActivity, addActivity, ETHERSCAN, type SavedWallet } from "./store";
 import { $, short, errText, onView, show, drawer, paintSteps, setLog, ago, setAccount, getLastScan, faucetLinks, type St } from "./app";
 
@@ -16,7 +17,8 @@ let current = "", owner = "", bal = 0n;
 let pending: Opts = {};
 
 const fmtEth = (b: bigint) => Number(formatEther(b)).toFixed(4);
-const mmyy = (t: number) => { const d = new Date(t); return String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getFullYear()).slice(2); };
+const mmyy = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const synced = new Set<string>();
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 async function helperUp() {
@@ -28,6 +30,18 @@ async function readState(w: string) {
   const [b, nonce, blob, own] = await Promise.all([ro.getBalance(w), c.nonce(), c.pkBlob(), c.ecdsaSigner()]);
   return { bal: b as bigint, nonce: (nonce as bigint).toString(), blob: blob as string, owner: own as string };
 }
+
+/** Opens the wallet that holds funds; with equal balances, the newest one. */
+async function richest(ws: SavedWallet[]): Promise<string> {
+  if (ws.length < 2) return ws[0]?.wallet ?? "";
+  try {
+    const bals = await Promise.all(ws.map((w) => ro.getBalance(w.wallet)));
+    let best = 0;
+    bals.forEach((b, i) => { if (b > bals[best]) best = i; });
+    return ws[best].wallet;
+  } catch { return ws[0].wallet; }
+}
+
 function parseAmt(s: string): bigint {
   let v: bigint;
   try { v = parseEther(s.trim() || "0"); } catch { throw new Error("Enter the amount as a number, for example 0.005."); }
@@ -65,8 +79,13 @@ export function initWallet() {
   $("wBackupLink").onclick = () => openBackup(afterBackup);
   $("wRestore").onclick = () => openRestore(() => openWallet());
   $("wRestore0").onclick = () => openRestore(() => openWallet());
-  $("wCopy").onclick = async () => {
-    try { await navigator.clipboard.writeText(current); $("wCopy").textContent = "Copied"; setTimeout(() => { $("wCopy").textContent = "Copy wallet address"; }, 1500); } catch { /* clipboard blocked */ }
+    $("wCopy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(current);
+      const b = $("wCopy"), l = b.querySelector("span")!;
+      b.classList.add("ok"); l.textContent = "Copied";
+      setTimeout(() => { b.classList.remove("ok"); l.textContent = "Copy address"; }, 1500);
+    } catch { /* clipboard blocked */ }
   };
   $("bDep").onclick = openDeposit;
   $("bRot").onclick = openRotate;
@@ -78,7 +97,7 @@ export function initWallet() {
 /* ------------------------------------------------------------------ render */
 async function render(opts: Opts) {
   const ws = loadWallets();
-  if (!ws.some((w) => same(w.wallet, current))) current = ws[0]?.wallet ?? "";
+    if (!ws.some((w) => same(w.wallet, current))) current = await richest(ws);
   $("wEmpty").classList.toggle("aq-hidden", !!current);
   $("wMain").classList.toggle("aq-hidden", !current);
   if (!current) return;
@@ -100,6 +119,7 @@ async function render(opts: Opts) {
   if ((opts.issued || opts.rotated) && browserSigner() && needsBackup()) setTimeout(() => openBackup(() => paintBackup()), 1500);
   paintHealth(rec);
   paintActivity();
+  if (!synced.has(at.toLowerCase())) { synced.add(at.toLowerCase()); void syncHistory(at).then((n) => { if (n && same(at, current)) paintActivity(); }); }
   $("wBal").textContent = "…";
   $("wErr").classList.add("aq-hidden");
 
