@@ -1,0 +1,15 @@
+{
+  "name": "scanner-core",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "scanner_core_bg.wasm",
+    "scanner_core.js",
+    "scanner_core.d.ts"
+  ],
+  "main": "scanner_core.js",
+  "types": "scanner_core.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
