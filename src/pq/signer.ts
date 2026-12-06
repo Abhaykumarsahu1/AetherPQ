@@ -6,7 +6,7 @@
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { Mnemonic } from "ethers";
 import { buildBlob, PK_SIZE, shake256 } from "./prepare";
-import { loadWallets, saveWallet } from "../ui/store";
+import { loadWallets, saveWallet, allActivity, restoreActivity, allNames, restoreNames } from "../ui/store";
 
 const KEYS = "aetherpq.keys";      // key_id -> { sk, pk, at }
 const MAP = "aetherpq.keymap";     // blob address (lowercase) -> key_id
@@ -168,7 +168,7 @@ function b64(u: Uint8Array): string { let s = ""; for (let i = 0; i < u.length; 
 function unb64(s: string): Uint8Array { const t = atob(s); const u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; }
 
 function exportPlain(): string {
-  return JSON.stringify({ app: "aetherpq", version: 2, exportedAt: new Date().toISOString(), keys: read<KeyRec>(KEYS), keymap: read<string>(MAP), wallets: loadWallets(), seed: getSeed() ? toHex(getSeed()!) : null, seedNext: nextIdx() });
+  return JSON.stringify({ app: "aetherpq", version: 2, exportedAt: new Date().toISOString(), keys: read<KeyRec>(KEYS), keymap: read<string>(MAP), wallets: loadWallets(), seed: getSeed() ? toHex(getSeed()!) : null, seedNext: nextIdx(), activity: allActivity(), names: allNames() });
 }
 function importPlain(text: string): { keys: number; wallets: number } {
   const j = JSON.parse(text);
@@ -184,6 +184,8 @@ function importPlain(text: string): { keys: number; wallets: number } {
   for (const [b, id] of Object.entries<string>(j.keymap)) if (keys[id] && /^0x[0-9a-f]{40}$/.test(b)) map[b] = id;
   write(KEYS, keys); write(MAP, map);
   if (typeof j.seed === "string" && /^[0-9a-f]{64}$/.test(j.seed) && !getSeed()) setSeed(fromHex(j.seed), Math.max(0, Number(j.seedNext) || 0));
+  restoreActivity(j.activity);
+  restoreNames(j.names);
   let w = 0;
   const have = new Set(loadWallets().map((x) => x.wallet.toLowerCase()));
   for (const x of Array.isArray(j.wallets) ? j.wallets : []) {
