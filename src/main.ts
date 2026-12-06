@@ -1,7 +1,10 @@
 import "./ui/theme.css";
+import { initLattice } from "./ui/lattice";
 import { $, short, net, show, initNav, setLastScan } from "./ui/app";
 import { initProtect, startProtect } from "./ui/protect";
 import { initWallet } from "./ui/wallet";
+import { initToasts } from "./ui/toast";
+import { initSwitcher } from "./ui/switcher";
 // Ensure your WASM package is built and in the correct location (src/pkg)
 import init, { assess_wallet } from './pkg/scanner_core.js';
 
@@ -265,3 +268,6 @@ document.querySelectorAll<HTMLElement>("[data-fill]").forEach((c) =>
 if (SEPOLIA_MODE) $("chips").classList.add("aq-hidden");
 $("protectBtn").addEventListener("click", () => startProtect(scannedAddr));
 show("scan");
+initLattice();
+initToasts();
+initSwitcher();
