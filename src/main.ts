@@ -7,6 +7,7 @@ import { initToasts } from "./ui/toast";
 import { initSwitcher } from "./ui/switcher";
 // Ensure your WASM package is built and in the correct location (src/pkg)
 import init, { assess_wallet } from './pkg/scanner_core.js';
+import { initMascot } from "./ui/mascot";
 
 const MAINNET_RPC = (import.meta as any).env.VITE_MAINNET_RPC as string;
 const SEPOLIA_RPC = (import.meta as any).env.VITE_SEPOLIA_RPC as string;
@@ -271,3 +272,4 @@ show("scan");
 initLattice();
 initToasts();
 initSwitcher();
+initMascot();
