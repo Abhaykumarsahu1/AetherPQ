@@ -244,7 +244,15 @@ function paintActivity() {
     ul.appendChild(li);
   }
 }
-
+/** Lets only digits and one decimal point through, with up to 18 decimals. */
+function numeric(el: HTMLInputElement) {
+  el.addEventListener("input", () => {
+    let v = el.value.replace(/,/g, ".").replace(/[^0-9.]/g, "");
+    const i = v.indexOf(".");
+    if (i !== -1) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, "").slice(0, 18);
+    if (v !== el.value) el.value = v;
+  });
+}
 /* ----------------------------------------------------------------- drawers */
 function openDeposit() {
   if (!current) return;
@@ -254,6 +262,7 @@ function openDeposit() {
      <p id="dMsg" class="aq-msg"></p><button id="dGo" class="aq-btn primary block">Deposit</button>`);
   const go = d.q<HTMLButtonElement>("#dGo"), msg = d.q("#dMsg");
   const say = (s: string, err = false) => { msg.textContent = s; msg.classList.toggle("err", err); };
+    numeric(d.q<HTMLInputElement>("#dAmt"));
   go.onclick = async () => {
     go.disabled = true; say("");
     try {
@@ -282,6 +291,7 @@ function openSend() {
      <p id="sMsg" class="aq-msg"></p><button id="sGo" class="aq-btn primary block">Send securely</button>`);
   const go = d.q<HTMLButtonElement>("#sGo"), msg = d.q("#sMsg");
   const say = (s: string, err = false) => { msg.textContent = s; msg.classList.toggle("err", err); };
+    numeric(d.q<HTMLInputElement>("#sAmt"));
   go.onclick = async () => {
     go.disabled = true; say("");
     try {

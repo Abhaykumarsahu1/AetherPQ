@@ -1,12 +1,13 @@
-// "Qubit": a small animated gem that lives in the Send, Deposit and Restore drawers.
+// "Qubit": a small animated gem that lives at the bottom of every drawer except Rotate key.
 // Its eyes follow the cursor, it looks at the field you are typing in, and it covers its eyes
-// when you type a secret in the Restore drawer. It only shows when the drawer has free space.
-const SHOW = /^(Send|Deposit|Restore your wallet key)$/;
+// when you type a secret (Restore and Back up).
+const SKIP = /^Rotate your key$/;                         // every drawer except this one
+const SECRET = /^(Restore your wallet key|Back up your key)$/;
 const SIZE = 136;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const CSS = `
-.aq-mascot{position:absolute;left:50%;width:${SIZE}px;height:${SIZE}px;margin-left:-${SIZE / 2}px;pointer-events:none;opacity:0;transition:opacity .25s}
+.aq-mascot{display:block;position:relative;width:${SIZE}px;height:${SIZE}px;margin:20px auto 0;pointer-events:none;opacity:0;transition:opacity .25s}
 .aq-mascot.on{opacity:1}
 .aq-mascot svg{width:100%;height:100%;overflow:visible}
 .aq-mascot .float{animation:aqmFloat 3.6s ease-in-out infinite}
@@ -14,6 +15,8 @@ const CSS = `
 .aq-mascot .orb g{transform-box:fill-box;transform-origin:center;animation:aqmCounter 14s linear infinite}
 .aq-mascot .tilt{transform-box:fill-box;transform-origin:center;transition:transform .3s ease-out}
 .aq-mascot .pupil,.aq-mascot .face{transition:transform .14s ease-out}
+.aq-mascot .pupil{fill:#000!important;opacity:1!important}
+.aq-mascot .eye circle:first-child{fill:#fff!important;opacity:1!important}
 .aq-mascot .eye{transform-box:fill-box;transform-origin:center;transition:transform .12s ease}
 .aq-mascot.blink .eye{transform:scaleY(.08)}
 .aq-mascot.shy .eye{transform:scaleY(.08)}
@@ -48,8 +51,8 @@ const SVG = `
       <path d="M60 34l22 12.5v27L60 86 38 73.5v-27z" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.2"/>
       <path d="M60 20v14M94 39.5L82 46.5M94 82.5L82 73.5M60 102V86M26 82.5l12-9M26 39.5l12 7" stroke="#7CF0D0" stroke-opacity=".5" stroke-width="1.2"/>
       <g class="face" id="aqmFace">
-        <g class="eye"><circle cx="47" cy="59" r="9" fill="#fff"/><circle class="pupil" cx="47" cy="59" r="4.6" fill="#131A33"/></g>
-        <g class="eye"><circle cx="73" cy="59" r="9" fill="#fff"/><circle class="pupil" cx="73" cy="59" r="4.6" fill="#131A33"/></g>
+        <g class="eye"><circle cx="47" cy="59" r="9" fill="#fff"/><circle class="pupil" cx="47" cy="59" r="4.8" fill="#000" style="fill:#000"/></g>
+        <g class="eye"><circle cx="73" cy="59" r="9" fill="#fff"/><circle class="pupil" cx="73" cy="59" r="4.8" fill="#000" style="fill:#000"/></g>
         <path class="hp" d="M39 61q8-10 16 0M65 61q8-10 16 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
         <ellipse class="cheek" cx="38" cy="71" rx="5" ry="3" fill="#FF8FB1"/><ellipse class="cheek" cx="82" cy="71" rx="5" ry="3" fill="#FF8FB1"/>
         <path d="M54 74q6 5 12 0" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="2.2" stroke-linecap="round"/>
@@ -62,8 +65,7 @@ function mount(aside: HTMLElement) {
   if (!document.getElementById("aqmStyle")) {
     const s = document.createElement("style"); s.id = "aqmStyle"; s.textContent = CSS; document.head.appendChild(s);
   }
-  if (getComputedStyle(aside).position === "static") aside.style.position = "relative";
-  const secret = aside.getAttribute("aria-label") === "Restore your wallet key";
+  const secret = SECRET.test(aside.getAttribute("aria-label") || "");
   const m = document.createElement("div");
   m.className = "aq-mascot"; m.innerHTML = SVG;
   aside.appendChild(m);
@@ -107,21 +109,20 @@ function mount(aside: HTMLElement) {
   };
   setTimeout(blink, 1800);
 
-  // Put it in the free space under the content; hide it when the drawer is full.
+  // Sit under the content; use spare space to centre it, otherwise the drawer just scrolls a little.
   let raf = 0;
   const layout = () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
       if (!alive()) return;
       if (!m.isConnected) aside.appendChild(m);         // done() rewrites the drawer
+      m.classList.add("on");
       m.classList.toggle("happy", !!aside.querySelector(".aq-ok"));
       const top0 = aside.getBoundingClientRect().top - aside.scrollTop;
-      let bottom = 0;
-      Array.from(aside.children).forEach((c) => { if (c !== m) bottom = Math.max(bottom, c.getBoundingClientRect().bottom - top0); });
-      const room = aside.clientHeight - bottom;
-      const fits = room >= SIZE + 18;
-      m.classList.toggle("on", fits);
-      if (fits) m.style.top = `${bottom + Math.min((room - SIZE) / 2, 36)}px`;
+      const mt = parseFloat(m.style.marginTop) || 20;
+      const contentBottom = m.getBoundingClientRect().top - top0 - mt;
+      const room = aside.clientHeight - 28 - contentBottom;
+      m.style.marginTop = `${Math.max(20, Math.min((room - SIZE) / 2, 40))}px`;
     });
   };
   const obs = new MutationObserver(layout);
@@ -135,7 +136,7 @@ export function initMascot() {
   const scan = (n: Node) => {
     if (!(n instanceof HTMLElement)) return;
     const a = n.matches(".aq-drawer") ? n : n.querySelector<HTMLElement>(".aq-drawer");
-    if (a && SHOW.test(a.getAttribute("aria-label") || "") && !a.querySelector(".aq-mascot")) mount(a);
+    if (a && !SKIP.test(a.getAttribute("aria-label") || "") && !a.querySelector(".aq-mascot")) mount(a);
   };
   new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(scan))).observe(document.body, { childList: true });
 }

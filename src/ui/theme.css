@@ -322,3 +322,25 @@ body{background-color:#F3F5FA;background-image:none}
 [data-theme="dark"] .aq-wrow:hover,[data-theme="dark"] .aq-popfoot button:hover,[data-theme="dark"] .aq-menu button:hover{background:rgba(255,255,255,.07)}
 [data-theme="dark"] .aq-tool.ok{background:var(--safe-soft)}
 @media (prefers-reduced-motion:reduce){.aq-pop,.aq-menu{animation:none}.aq-tool,.aq-chip2,.aq-tool svg{transition:none}}
+/* ---- drawers: one slim scrollbar, no page scrollbar behind them ---- */
+html:has(.aq-drawer),
+html:has(.aq-drawer) body{overflow:hidden}
+
+.aq-drawer{
+  scrollbar-width:thin;
+  scrollbar-color:rgba(91,61,245,.28) transparent;
+  overscroll-behavior:contain;
+}
+.aq-drawer::-webkit-scrollbar{width:10px}
+.aq-drawer::-webkit-scrollbar-track{background:transparent;margin:14px 0}
+.aq-drawer::-webkit-scrollbar-thumb{
+  background:rgba(91,61,245,.26);
+  border-radius:999px;
+  border:3px solid transparent;
+  background-clip:padding-box;
+}
+.aq-drawer::-webkit-scrollbar-thumb:hover{background:rgba(91,61,245,.5);background-clip:padding-box}
+
+:root[data-theme="dark"] .aq-drawer{scrollbar-color:rgba(165,148,255,.35) transparent}
+:root[data-theme="dark"] .aq-drawer::-webkit-scrollbar-thumb{background:rgba(165,148,255,.32);background-clip:padding-box}
+:root[data-theme="dark"] .aq-drawer::-webkit-scrollbar-thumb:hover{background:rgba(165,148,255,.55);background-clip:padding-box}
