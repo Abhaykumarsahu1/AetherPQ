@@ -5,6 +5,7 @@ import { initProtect, startProtect } from "./ui/protect";
 import { initWallet } from "./ui/wallet";
 import { initToasts } from "./ui/toast";
 import { initSwitcher } from "./ui/switcher";
+import { inject } from "@vercel/analytics";
 // Ensure your WASM package is built and in the correct location (src/pkg)
 import init, { assess_wallet } from './pkg/scanner_core.js';
 import { initMascot } from "./ui/mascot";
@@ -273,3 +274,4 @@ initLattice();
 initToasts();
 initSwitcher();
 initMascot();
+inject();
